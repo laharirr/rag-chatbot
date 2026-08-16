@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Reading Room — Document Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#111d18;
+    --bg-panel:#17251f;
+    --bg-panel-2:#1c2b24;
+    --paper:#efe8d8;
+    --paper-dim:#e2dac6;
+    --ink:#20281f;
+    --ink-soft:#4b5347;
+    --brass:#c99a4b;
+    --brass-bright:#e0b263;
+    --teal:#5c8b7c;
+    --line:#2c3c33;
+    --muted:#8fa093;
+    --danger:#c96a4b;
+    --radius:3px;
+    --shadow-card: 0 1px 0 rgba(0,0,0,0.4), 0 8px 20px -10px rgba(0,0,0,0.6);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(201,154,75,0.08), transparent 60%),
+      var(--bg-deep);
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .app{
+    display:grid;
+    grid-template-columns: 320px 1fr;
+    height:100vh;
+  }
+
+  /* ---------- Sidebar: card catalog ---------- */
+  .catalog{
+    background:var(--bg-panel);
+    border-right:1px solid var(--line);
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+  }
+
+  .catalog-header{
+    padding:28px 24px 18px;
+    border-bottom:1px solid var(--line);
+  }
+
+  .catalog-eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--brass);
+    margin:0 0 6px;
+  }
+
+  .catalog-title{
+    font-family:'Source Serif 4', serif;
+    font-weight:700;
+    font-size:26px;
+    margin:0;
+    line-height:1.15;
+    color:var(--paper);
+  }
+
+  .catalog-sub{
+    font-size:13px;
+    color:var(--muted);
+    margin:8px 0 0;
+    line-height:1.5;
+  }
+
+  .upload-zone{
+    margin:18px 24px;
+    border:1px dashed var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+    background:rgba(255,255,255,0.01);
+  }
+  .upload-zone:hover, .upload-zone.dragover{
+    border-color:var(--brass);
+    background:rgba(201,154,75,0.06);
+  }
+  .upload-zone input{display:none;}
+  .upload-icon{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:20px;
+    color:var(--brass);
+    display:block;
+    margin-bottom:6px;
+  }
+  .upload-label{
+    font-size:13px;
+    color:var(--paper-dim);
+    font-weight:500;
+  }
+  .upload-hint{
+    font-size:11px;
+    color:var(--muted);
+    margin-top:4px;
+  }
+
+  .catalog-list{
+    flex:1;
+    overflow-y:auto;
+    padding:4px 24px 24px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+
+  .catalog-empty{
+    color:var(--muted);
+    font-size:13px;
+    padding:24px 0;
+    text-align:center;
+    line-height:1.6;
+  }
+
+  .doc-card{
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:var(--radius);
+    padding:14px 14px 12px;
+    box-shadow:var(--shadow-card);
+    position:relative;
+    cursor:default;
+    transform:translateY(0);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .doc-card:hover{
+    transform:translateY(-2px);
+    box-shadow:0 1px 0 rgba(0,0,0,0.4), 0 14px 26px -12px rgba(0,0,0,0.7);
+  }
+  .doc-card::before{
+    content:"";
+    position:absolute;
+    top:0; left:14px;
+    width:34px; height:6px;
+    background:var(--paper-dim);
+    border-radius:0 0 3px 3px;
+  }
+
+  .doc-card-title{
+    font-family:'Source Serif 4', serif;
+    font-weight:600;
+    font-size:14.5px;
+    line-height:1.3;
+    margin:6px 0 8px;
+    word-break:break-word;
+  }
+
+  .doc-card-meta{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+  }
+
+  .stamp{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:3px 7px;
+    border-radius:2px;
+    border:1px solid currentColor;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+  }
+  .stamp.indexed{ color:#3f6b52; }
+  .stamp.processing{ color:#9a7b2e; }
+  .stamp.failed{ color:var(--danger); }
+  .stamp-dot{
+    width:5px; height:5px; border-radius:50%;
+    background:currentColor;
+  }
+
+  .doc-chunks{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+  }
+
+  .doc-remove{
+    background:none;
+    border:none;
+    color:var(--ink-soft);
+    cursor:pointer;
+    font-size:15px;
+    line-height:1;
+    padding:2px 4px;
+    border-radius:2px;
+    opacity:0.55;
+    transition:opacity .12s ease, color .12s ease;
+  }
+  .doc-remove:hover{ opacity:1; color:var(--danger); }
+
+  .catalog-footer{
+    padding:14px 24px;
+    border-top:1px solid var(--line);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+    display:flex;
+    justify-content:space-between;
+  }
+
+  /* ---------- Main: reading room ---------- */
+  .room{
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    height:100vh;
+  }
+
+  .room-header{
+    padding:22px 40px 18px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:16px;
+  }
+
+  .room-title{
+    font-family:'Source Serif 4', serif;
+    font-size:20px;
+    font-weight:600;
+    margin:0;
+    color:var(--paper);
+  }
+  .room-scope{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--muted);
+  }
+
+  .messages{
+    flex:1;
+    overflow-y:auto;
+    padding:28px 40px;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+  }
+
+  .welcome{
+    max-width:520px;
+    margin:60px auto 0;
+    text-align:center;
+    color:var(--muted);
+  }
+  .welcome-mark{
+    font-family:'Source Serif 4', serif;
+    font-size:15px;
+    color:var(--brass);
+    letter-spacing:0.02em;
+    margin-bottom:10px;
+  }
+  .welcome h2{
+    font-family:'Source Serif 4', serif;
+    color:var(--paper-dim);
+    font-weight:600;
+    font-size:22px;
+    margin:0 0 10px;
+  }
+  .welcome p{
+    font-size:13.5px;
+    line-height:1.7;
+    margin:0;
+  }
+
+  .msg{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    max-width:680px;
+    animation: rise .28s ease both;
+  }
+  @keyframes rise{
+    from{ opacity:0; transform:translateY(6px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  .msg.user{ align-self:flex-end; align-items:flex-end; }
+  .msg.assistant{ align-self:flex-start; align-items:flex-start; }
+
+  .msg-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    padding:0 4px;
+  }
+
+  .bubble{
+    padding:14px 16px;
+    border-radius:var(--radius);
+    font-size:14.5px;
+    line-height:1.6;
+  }
+  .msg.user .bubble{
+    background:var(--teal);
+    color:#0f1a16;
+    font-weight:500;
+    border-top-right-radius:0;
+  }
+  .msg.assistant .bubble{
+    background:var(--paper);
+    color:var(--ink);
+    border-top-left-radius:0;
+    box-shadow:var(--shadow-card);
+  }
+  .msg.assistant .bubble strong{ color:#12331f; }
+
+  .sources{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    padding:0 4px;
+  }
+  .ticket{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--paper-dim);
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:5px 9px 5px 8px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    cursor:pointer;
+    position:relative;
+  }
+  .ticket::before{
+    content:"";
+    width:8px; height:8px;
+    border-radius:50%;
+    background:var(--bg-deep);
+    border:1px solid var(--line);
+    margin-left:-2px;
+  }
+  .ticket:hover{ border-color:var(--brass); color:var(--brass-bright); }
+  .ticket-page{ opacity:0.6; }
+
+  .ticket-detail{
+    display:none;
+    max-width:680px;
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    border-left:2px solid var(--brass);
+    border-radius:2px;
+    padding:10px 12px;
+    font-size:12.5px;
+    color:var(--muted);
+    line-height:1.6;
+    font-family:'IBM Plex Mono', monospace;
+    margin-left:4px;
+  }
+  .ticket-detail.open{ display:block; }
+
+  .typing{
+    display:flex;
+    gap:4px;
+    padding:14px 16px;
+    background:var(--paper);
+    border-radius:var(--radius);
+    border-top-left-radius:0;
+    width:fit-content;
+    box-shadow:var(--shadow-card);
+  }
+  .typing span{
+    width:6px; height:6px; border-radius:50%;
+    background:var(--ink-soft);
+    animation: bounce 1.1s infinite ease-in-out;
+  }
+  .typing span:nth-child(2){ animation-delay:.15s; }
+  .typing span:nth-child(3){ animation-delay:.3s; }
+  @keyframes bounce{
+    0%,60%,100%{ transform:translateY(0); opacity:.5; }
+    30%{ transform:translateY(-4px); opacity:1; }
+  }
+
+  .composer{
+    padding:18px 40px 26px;
+    border-top:1px solid var(--line);
+  }
+  .composer-row{
+    display:flex;
+    gap:10px;
+    align-items:flex-end;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:8px 8px 8px 16px;
+    transition:border-color .15s ease;
+  }
+  .composer-row:focus-within{ border-color:var(--brass); }
+
+  .composer textarea{
+    flex:1;
+    background:none;
+    border:none;
+    outline:none;
+    resize:none;
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14.5px;
+    line-height:1.5;
+    padding:8px 0;
+    max-height:140px;
+  }
+  .composer textarea::placeholder{ color:var(--muted); }
+
+  .send-btn{
+    background:var(--brass);
+    color:#1a1408;
+    border:none;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    font-weight:500;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    padding:11px 16px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:background .12s ease, transform .12s ease;
+    white-space:nowrap;
+  }
+  .send-btn:hover:not(:disabled){ background:var(--brass-bright); }
+  .send-btn:active:not(:disabled){ transform:scale(0.97); }
+  .send-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .composer-hint{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    color:var(--muted);
+    margin-top:8px;
+    padding-left:4px;
+  }
+
+  .toast{
+    position:fixed;
+    bottom:24px;
+    left:50%;
+    transform:translateX(-50%) translateY(20px);
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    border-left:3px solid var(--danger);
+    color:var(--paper-dim);
+    padding:12px 18px;
+    border-radius:2px;
+    font-size:13px;
+    font-family:'IBM Plex Sans', sans-serif;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease;
+    z-index:50;
+    max-width:420px;
+  }
+  .toast.show{
+    opacity:1;
+    transform:translateX(-50%) translateY(0);
+  }
+
+  /* scrollbars */
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:4px; }
+  ::-webkit-scrollbar-thumb:hover{ background:var(--teal); }
+
+  a{ color:var(--brass-bright); }
+
+  :focus-visible{
+    outline:2px solid var(--brass-bright);
+    outline-offset:2px;
+  }
+
+  @media (max-width: 860px){
+    .app{ grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+    .catalog{ border-right:none; border-bottom:1px solid var(--line); max-height:38vh; }
+    .room-header, .messages, .composer{ padding-left:20px; padding-right:20px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ================= CATALOG (sidebar) ================= -->
+  <aside class="catalog">
+    <div class="catalog-header">
+      <p class="catalog-eyebrow">Vol. I — Local Archive</p>
+      <h1 class="catalog-title">The Reading Room</h1>
+      <p class="catalog-sub">Upload documents to the stacks, then ask the desk anything they contain.</p>
+    </div>
+
+    <label class="upload-zone" id="uploadZone">
+      <span class="upload-icon">＋</span>
+      <span class="upload-label" id="uploadLabel">Add a document</span>
+      <span class="upload-hint">PDF, click or drag in</span>
+      <input type="file" id="fileInput" accept="application/pdf" />
+    </label>
+
+    <div class="catalog-list" id="catalogList">
+      <div class="catalog-empty">No documents catalogued yet.<br/>The shelves are empty.</div>
+    </div>
+
+    <div class="catalog-footer">
+      <span id="docCount">0 documents</span>
+      <span id="apiStatus">● checking desk…</span>
+    </div>
+  </aside>
+
+  <!-- ================= ROOM (chat) ================= -->
+  <main class="room">
+    <div class="room-header">
+      <h2 class="room-title">Ask the desk</h2>
+      <span class="room-scope" id="roomScope">searching all documents</span>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-mark">§</div>
+        <h2>Nothing on the desk yet</h2>
+        <p>Add a document to the catalog on the left, then ask a question below. Answers are drawn only from what's in the stacks — with the exact passage cited underneath.</p>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="composer-row">
+        <textarea id="questionInput" rows="1" placeholder="Ask something about your documents…"></textarea>
+        <button class="send-btn" id="sendBtn">Ask</button>
+      </div>
+      <div class="composer-hint">Enter to ask · Shift+Enter for a new line</div>
+    </div>
+  </main>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ---------------------------------------------------------------
+  // Configuration — point this at your running FastAPI backend
+  // ---------------------------------------------------------------
+  const API_BASE = "http://localhost:8000";
+
+  const el = {
+    catalogList: document.getElementById('catalogList'),
+    docCount: document.getElementById('docCount'),
+    apiStatus: document.getElementById('apiStatus'),
+    uploadZone: document.getElementById('uploadZone'),
+    uploadLabel: document.getElementById('uploadLabel'),
+    fileInput: document.getElementById('fileInput'),
+    messages: document.getElementById('messages'),
+    welcome: document.getElementById('welcome'),
+    questionInput: document.getElementById('questionInput'),
+    sendBtn: document.getElementById('sendBtn'),
+    toast: document.getElementById('toast'),
+    roomScope: document.getElementById('roomScope'),
+  };
+
+  let documents = [];
+  let toastTimer = null;
+
+  function showToast(text){
+    el.toast.textContent = text;
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 4200);
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str ?? '';
+    return d.innerHTML;
+  }
+
+  // very small markdown-ish bold support: **text**
+  function renderInline(str){
+    return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  }
+
+  // ---------------------------------------------------------------
+  // Catalog (documents)
+  // ---------------------------------------------------------------
+  async function loadDocuments(){
+    try{
+      const res = await fetch(`${API_BASE}/documents/`);
+      if(!res.ok) throw new Error('bad status');
+      documents = await res.json();
+      renderCatalog();
+      setApiStatus(true);
+    }catch(err){
+      setApiStatus(false);
+    }
+  }
+
+  function setApiStatus(ok){
+    el.apiStatus.textContent = ok ? '● desk open' : '● desk unreachable';
+    el.apiStatus.style.color = ok ? '#7fae94' : '#c96a4b';
+  }
+
+  function renderCatalog(){
+    el.docCount.textContent = `${documents.length} document${documents.length === 1 ? '' : 's'}`;
+
+    if(documents.length === 0){
+      el.catalogList.innerHTML = `<div class="catalog-empty">No documents catalogued yet.<br/>The shelves are empty.</div>`;
+      return;
+    }
+
+    el.catalogList.innerHTML = documents.map(doc => {
+      const status = (doc.status || 'processing').toLowerCase();
+      const stampClass = status === 'indexed' ? 'indexed' : status === 'failed' ? 'failed' : 'processing';
+      const stampText = status === 'indexed' ? 'Catalogued' : status === 'failed' ? 'Failed' : 'Processing';
+      return `
+        <div class="doc-card" data-id="${doc.id}">
+          <div class="doc-card-title">${escapeHtml(doc.filename)}</div>
+          <div class="doc-card-meta">
+            <span class="stamp ${stampClass}"><span class="stamp-dot"></span>${stampText}</span>
+            <button class="doc-remove" title="Remove from catalog" data-remove="${doc.id}">✕</button>
+          </div>
+          <div class="doc-chunks">${doc.chunk_count ?? 0} passages indexed</div>
+        </div>
+      `;
+    }).join('');
+
+    el.catalogList.querySelectorAll('[data-remove]').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-remove');
+        await removeDocument(id);
+      });
+    });
+  }
+
+  async function removeDocument(id){
+    try{
+      const res = await fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' });
+      if(!res.ok) throw new Error('delete failed');
+      documents = documents.filter(d => String(d.id) !== String(id));
+      renderCatalog();
+      showToast('Removed from the catalog.');
+    }catch(err){
+      showToast('Could not remove that document. Check the desk connection.');
+    }
+  }
+
+  async function uploadFile(file){
+    if(!file) return;
+    if(file.type !== 'application/pdf'){
+      showToast('Only PDF files can be catalogued right now.');
+      return;
+    }
+
+    el.uploadLabel.textContent = 'Filing into the stacks…';
+    el.uploadZone.style.pointerEvents = 'none';
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try{
+      const res = await fetch(`${API_BASE}/documents/upload`, { method: 'POST', body: formData });
+      const data = await res.json().catch(() => null);
+      if(!res.ok){
+        const detail = data?.detail || 'Upload failed.';
+        throw new Error(detail);
+      }
+      documents.push(data);
+      renderCatalog();
+      showToast(`"${file.name}" catalogued — ${data.chunk_count ?? 0} passages indexed.`);
+    }catch(err){
+      showToast(`Filing failed: ${err.message}`);
+    }finally{
+      el.uploadLabel.textContent = 'Add a document';
+      el.uploadZone.style.pointerEvents = '';
+      el.fileInput.value = '';
+    }
+  }
+
+  el.fileInput.addEventListener('change', (e) => uploadFile(e.target.files[0]));
+
+  ['dragover','dragenter'].forEach(evt => {
+    el.uploadZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      el.uploadZone.classList.add('dragover');
+    });
+  });
+  ['dragleave','drop'].forEach(evt => {
+    el.uploadZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      el.uploadZone.classList.remove('dragover');
+    });
+  });
+  el.uploadZone.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files?.[0];
+    uploadFile(file);
+  });
+
+  // ---------------------------------------------------------------
+  // Chat
+  // ---------------------------------------------------------------
+  function addUserMessage(text){
+    if(el.welcome) el.welcome.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'msg user';
+    wrap.innerHTML = `
+      <span class="msg-label">You</span>
+      <div class="bubble">${escapeHtml(text)}</div>
+    `;
+    el.messages.appendChild(wrap);
+    scrollToBottom();
+  }
+
+  function addTypingIndicator(){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant';
+    wrap.id = 'typingWrap';
+    wrap.innerHTML = `
+      <span class="msg-label">The Desk</span>
+      <div class="typing"><span></span><span></span><span></span></div>
+    `;
+    el.messages.appendChild(wrap);
+    scrollToBottom();
+  }
+
+  function removeTypingIndicator(){
+    document.getElementById('typingWrap')?.remove();
+  }
+
+  function addAssistantMessage(answer, sources){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant';
+
+    const ticketsHtml = (sources || []).map((s, i) => `
+      <div class="ticket" data-ticket="${i}">
+        <span>${escapeHtml(s.filename || 'source')}</span>
+        ${s.page !== null && s.page !== undefined ? `<span class="ticket-page">p.${s.page}</span>` : ''}
+      </div>
+    `).join('');
+
+    const detailsHtml = (sources || []).map((s, i) => `
+      <div class="ticket-detail" data-detail="${i}">${escapeHtml((s.content || '').trim())}</div>
+    `).join('');
+
+    wrap.innerHTML = `
+      <span class="msg-label">The Desk</span>
+      <div class="bubble">${renderInline(answer)}</div>
+      ${ticketsHtml ? `<div class="sources">${ticketsHtml}</div>` : ''}
+      ${detailsHtml}
+    `;
+
+    el.messages.appendChild(wrap);
+
+    wrap.querySelectorAll('[data-ticket]').forEach(t => {
+      t.addEventListener('click', () => {
+        const i = t.getAttribute('data-ticket');
+        wrap.querySelector(`[data-detail="${i}"]`)?.classList.toggle('open');
+      });
+    });
+
+    scrollToBottom();
+  }
+
+  function scrollToBottom(){
+    el.messages.scrollTop = el.messages.scrollHeight;
+  }
+
+  async function askQuestion(){
+    const question = el.questionInput.value.trim();
+    if(!question) return;
+
+    addUserMessage(question);
+    el.questionInput.value = '';
+    autoGrow();
+    el.sendBtn.disabled = true;
+    addTypingIndicator();
+
+    try{
+      const res = await fetch(`${API_BASE}/chat/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, k: 4 }),
+      });
+      const data = await res.json().catch(() => null);
+      removeTypingIndicator();
+
+      if(!res.ok){
+        const detail = data?.detail || 'The desk could not answer that.';
+        addAssistantMessage(`I couldn't find an answer — ${detail}`, []);
+        return;
+      }
+
+      addAssistantMessage(data.answer, data.sources);
+    }catch(err){
+      removeTypingIndicator();
+      addAssistantMessage('The desk is unreachable. Check that the backend is running at ' + API_BASE + '.', []);
+    }finally{
+      el.sendBtn.disabled = false;
+    }
+  }
+
+  el.sendBtn.addEventListener('click', askQuestion);
+  el.questionInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      askQuestion();
+    }
+  });
+
+  function autoGrow(){
+    el.questionInput.style.height = 'auto';
+    el.questionInput.style.height = Math.min(el.questionInput.scrollHeight, 140) + 'px';
+  }
+  el.questionInput.addEventListener('input', autoGrow);
+
+  // ---------------------------------------------------------------
+  // Init
+  // ---------------------------------------------------------------
+  loadDocuments();
+  setInterval(() => { if(document.hidden) return; }, 0);
+</script>
+
+</body>
+</html>
