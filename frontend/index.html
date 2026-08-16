@@ -819,7 +819,7 @@
       addAssistantMessage(data.answer, data.sources);
     }catch(err){
       removeTypingIndicator();
-      addAssistantMessage('The desk is unreachable. Check that the backend is running at ' + API_BASE + '.', []);
+      addAssistantMessage('The desk seems to be waking up from a nap (free hosting sleeps when idle). Give it about a minute and ask again.', []);
     }finally{
       el.sendBtn.disabled = false;
     }
